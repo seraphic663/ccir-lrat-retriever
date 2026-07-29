@@ -19,6 +19,52 @@ model.safetensors SHA-256:
 cea87cca521abd46c3e45ae53cd3b8f65b8216348c373fcc9698d69f133a9984
 ```
 
+## B榜提交对应关系
+
+本仓库与 B榜提交中的两个外部字段一一对应：
+
+```json
+{"date":"2026-07-30","hf_repo_id":"Seraphic663/lrat-qwen3-0.6b-lr2e6-full-20260729","github_repo_url":"https://github.com/seraphic663/ccir-lrat-retriever"}
+```
+
+| B榜要求 | 本提交 |
+|---|---|
+| 全量 checkpoint | HF 仓库根目录中的 M10，全量 `model.safetensors`，不是 LoRA/adapter |
+| 训练代码 | 本 GitHub 仓库 `code/` |
+| 数据预处理 | `code/build_provenance.py`、`code/preprocess.py`、`code/prepare_split.py` |
+| 训练入口 | `code/train.py` |
+| 推理入口 | `code/inference.py` |
+| 配置 | `code/config.yaml` |
+| 依赖 | `requirements.txt` |
+| 运行说明 | 本 README |
+| 数据来源声明 | `DATA_SOURCES.json`、`COMPLIANCE.md` |
+
+公开 GitHub 仓库不重复存放 2.38GB checkpoint，也不存放比赛数据。提交给主办方的最终复现压缩包按以下结构生成：
+
+```text
+submission_B_m10_final_20260730.zip
+└── submission_B_m10_final_20260730/
+    ├── code/
+    │   ├── build_provenance.py  # 原 trajectory 追溯
+    │   ├── preprocess.py        # 官方 pairs/corpus 强校验
+    │   ├── prepare_split.py     # query-disjoint 数据切分
+    │   ├── train.py             # M10 训练主脚本
+    │   ├── inference.py         # 推理脚本
+    │   ├── config.yaml          # M10 固定训练配置
+    │   └── vendor/              # 最小训练运行时及许可证
+    ├── checkpoint/              # 与 HF M10 相同的全量推理权重
+    ├── evidence/                # 来源追溯与 split manifest
+    ├── requirements.txt         # Python 依赖
+    ├── README.md                # 环境、训练、推理说明
+    ├── DATA_SOURCES.json        # 官方输入身份
+    ├── COMPLIANCE.md            # 数据合规边界
+    ├── MODEL_IDENTITY.json      # HF/GitHub/checkpoint 不可变身份
+    ├── BUILD_MANIFEST.json      # 包内逐文件 SHA-256
+    └── validate_submission.py   # 离线验收入口
+```
+
+主办方示例中的四个核心文件 `preprocess.py / train.py / inference.py / config.yaml` 均位于 `code/`；本提交额外保留 provenance、split、manifest 和 validator，是为了让所有训练数据可追溯并降低独立复现歧义。
+
 ## 一句话流程
 
 ```text
