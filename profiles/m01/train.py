@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce M10 from an audited query-disjoint subset of official LRAT pairs."""
+"""Reproduce M01 from the original Qwen3-Embedding-0.6B checkpoint."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ from pathlib import Path
 from typing import Any
 
 
-EXPECTED_SOURCE_SHA256 = "dd75a3f1970438f0905a3e3e93e3d98dc1122cdb0e054ba87159a9368afbe1b9"
-EXPECTED_TRAIN_SHA256 = "158eb3843e8e022b5b0d7e64446ddf0782e2ad1aaa830f9f5aa3fb3b06c835c9"
-EXPECTED_ROWS = 94_113
+EXPECTED_PAIR_SHA256 = "dd75a3f1970438f0905a3e3e93e3d98dc1122cdb0e054ba87159a9368afbe1b9"
+EXPECTED_CORPUS_SHA256 = "4d795938bb89cbd7e7467a8da4e772f7ae95e6b533181aeace2a5e3fd3de6393"
+EXPECTED_ROWS = 96_504
 
 
 def sha256_file(path: Path) -> str:
@@ -28,7 +28,7 @@ def sha256_file(path: Path) -> str:
 
 def load_config(path: Path) -> dict[str, Any]:
     value = json.loads(path.read_text(encoding="utf-8"))
-    if value.get("schema_version") != 1 or value.get("model_id") != "M10":
+    if value.get("schema_version") != 1 or value.get("model_id") != "M01":
         raise ValueError("unsupported config")
     return value
 
@@ -126,26 +126,34 @@ def build_command(
     return command
 
 
-def validate_split_manifest(path: Path, train_data: Path) -> dict[str, Any]:
+def validate_preprocess_manifest(path: Path, train_data: Path) -> dict[str, Any]:
     value = json.loads(path.read_text(encoding="utf-8"))
-    source = value.get("source") or {}
-    train = value.get("train") or {}
-    output = train.get("output") or {}
-    contract = value.get("contract") or {}
-    if source.get("rows") != 96_504 or source.get("sha256") != EXPECTED_SOURCE_SHA256:
-        raise ValueError("split manifest official-source identity mismatch")
-    if train.get("rows") != EXPECTED_ROWS or train.get("normalized_query_overlap_with_dev_or_test") != 0:
-        raise ValueError("split manifest train identity or isolation mismatch")
-    if output.get("sha256") != EXPECTED_TRAIN_SHA256:
-        raise ValueError("split manifest training-data SHA-256 mismatch")
-    if Path(path.parent / output.get("path", "")).resolve() != train_data:
-        raise ValueError("train-data path differs from split manifest output")
-    if contract.get("salt") != "ccir-early-stop-v1":
-        raise ValueError("split manifest salt mismatch")
-    if (value.get("dev") or {}).get("query_groups") != 1_500:
-        raise ValueError("split manifest dev group count mismatch")
-    if (value.get("test") or {}).get("query_groups") != 500:
-        raise ValueError("split manifest locked-test group count mismatch")
+    if value.get("status") != "full_raw_traceability_verified":
+        raise ValueError("preprocess manifest has not passed full raw traceability")
+    source = value.get("input") or {}
+    output = value.get("output") or {}
+    if source.get("rows") != EXPECTED_ROWS or output.get("rows") != EXPECTED_ROWS:
+        raise ValueError("preprocess manifest row count mismatch")
+    if source.get("sha256") != EXPECTED_PAIR_SHA256 or output.get("sha256") != EXPECTED_PAIR_SHA256:
+        raise ValueError("preprocess manifest training-pair identity mismatch")
+    if Path(output.get("path", "")).resolve() != train_data:
+        raise ValueError("train-data path differs from the validated preprocess output")
+    derivation = (source.get("schema_statistics") or {}).get("reweight_derivation") or {}
+    if derivation.get("verified") is not True or derivation.get("maximum_absolute_error", 1.0) > 1e-12:
+        raise ValueError("preprocess manifest reweight derivation is not verified")
+    provenance = value.get("trajectory_provenance") or {}
+    buckets = provenance.get("buckets") or {}
+    if buckets.get("mismatch", 0) != 0:
+        raise ValueError("preprocess manifest contains trajectory mismatches")
+    if buckets.get("negative_ids_traceable") != EXPECTED_ROWS:
+        raise ValueError("preprocess manifest lacks full negative-document traceability")
+    if buckets.get("stable", 0) + buckets.get("ambiguous", 0) != EXPECTED_ROWS:
+        raise ValueError("preprocess manifest trajectory coverage mismatch")
+    corpus = value.get("corpus") or {}
+    if corpus.get("sha256") != EXPECTED_CORPUS_SHA256:
+        raise ValueError("preprocess manifest offline-corpus identity mismatch")
+    if corpus.get("missing_unique_documents") != 0 or corpus.get("text_mismatches") != 0:
+        raise ValueError("preprocess manifest offline-corpus coverage is incomplete")
     return value
 
 
@@ -154,7 +162,7 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=Path(__file__).with_name("config.yaml"))
     parser.add_argument("--base-model", required=True, type=Path)
     parser.add_argument("--train-data", required=True, type=Path)
-    parser.add_argument("--split-manifest", required=True, type=Path)
+    parser.add_argument("--preprocess-manifest", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--cache-dir", required=True, type=Path)
     parser.add_argument("--nproc-per-node", type=int)
@@ -165,7 +173,7 @@ def main() -> None:
     config = load_config(args.config)
     base_model = args.base_model.resolve()
     train_data = args.train_data.resolve()
-    split_manifest = args.split_manifest.resolve()
+    preprocess_manifest = args.preprocess_manifest.resolve()
     output_dir = args.output_dir.resolve()
     cache_dir = args.cache_dir.resolve()
     base_weight = base_model / "model.safetensors"
@@ -173,7 +181,7 @@ def main() -> None:
         raise ValueError("base-model model.safetensors SHA-256 mismatch")
     if sha256_file(train_data) != config["training_data"]["sha256"]:
         raise ValueError("training-data SHA-256 mismatch")
-    split_evidence = validate_split_manifest(split_manifest, train_data)
+    preprocess_evidence = validate_preprocess_manifest(preprocess_manifest, train_data)
     nproc = args.nproc_per_node or int(config["training"]["nproc_per_node"])
     if nproc < 1:
         raise ValueError("nproc-per-node must be positive")
@@ -193,9 +201,9 @@ def main() -> None:
         "base_model_sha256": sha256_file(base_weight),
         "train_data": str(train_data),
         "train_data_sha256": sha256_file(train_data),
-        "split_manifest": str(split_manifest),
-        "split_manifest_sha256": sha256_file(split_manifest),
-        "compliance_gate": "official_pairs_query_disjoint_split_verified",
+        "preprocess_manifest": str(preprocess_manifest),
+        "preprocess_manifest_sha256": sha256_file(preprocess_manifest),
+        "compliance_gate": preprocess_evidence["status"],
         "output_dir": str(output_dir),
         "cache_dir": str(cache_dir),
         "command": command,

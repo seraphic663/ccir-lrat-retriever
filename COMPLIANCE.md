@@ -13,15 +13,14 @@
 
 This repository contains no path that generates Agent trajectories, calls an external API, imports external training corpora, mines examples with another retriever, distills another model, or consumes another model's inference output.
 
-M01 trains the released pair file unchanged. M10 performs only a deterministic partition of those same rows; the partitioner neither edits a training row nor creates supervision.
+M10 is the default profile. It performs only a deterministic partition of the organizer-released pair rows; the partitioner neither edits a training row nor creates supervision. M01 trains the released pair file unchanged and is retained only as a fallback.
 
 ## Reproduction gate
 
-M01 requires all of the following before launch:
+M10 requires all of the following before launch:
 
 1. exact official pair-file hash, size, row count, schema, and reweight derivation;
 2. every pair row traced to an official raw trajectory, with every negative document ID present;
 3. every referenced positive and negative document matched exactly to the fixed offline corpus;
-4. exact Qwen3-Embedding-0.6B base-weight hash.
-
-M10 additionally requires the fixed split salt, exact derived train hash, 94,113 rows, 1,500 dev query groups, 500 locked-test query groups, and zero normalized-query overlap.
+4. exact Qwen3-Embedding-0.6B base-weight hash;
+5. fixed split salt, exact derived train hash, 94,113 rows, 1,500 dev query groups, 500 locked-test query groups, and zero normalized-query overlap.

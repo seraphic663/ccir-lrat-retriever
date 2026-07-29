@@ -16,14 +16,14 @@ def load_module(name: str, path: Path):
     return module
 
 
-m01_train = load_module("m01_train", ROOT / "code" / "train.py")
-m10_train = load_module("m10_train", ROOT / "profiles" / "m10" / "train.py")
-m10_split = load_module("m10_split", ROOT / "profiles" / "m10" / "prepare_split.py")
+m10_train = load_module("m10_train", ROOT / "code" / "train.py")
+m10_split = load_module("m10_split", ROOT / "code" / "prepare_split.py")
+m01_train = load_module("m01_train", ROOT / "profiles" / "m01" / "train.py")
 
 
 class ReproductionTests(unittest.TestCase):
     def test_m01_command_contract(self):
-        config = m01_train.load_config(ROOT / "code" / "config.yaml")
+        config = m01_train.load_config(ROOT / "profiles" / "m01" / "config.yaml")
         command = m01_train.build_command(
             config,
             base_model=Path("/base"),
@@ -39,7 +39,7 @@ class ReproductionTests(unittest.TestCase):
         self.assertIn("--bf16", command)
 
     def test_m10_command_contract(self):
-        config = m10_train.load_config(ROOT / "profiles" / "m10" / "config.yaml")
+        config = m10_train.load_config(ROOT / "code" / "config.yaml")
         command = m10_train.build_command(
             config,
             base_model=Path("/base"),
@@ -51,8 +51,11 @@ class ReproductionTests(unittest.TestCase):
         )
         self.assertEqual(config["model_id"], "M10")
         self.assertEqual(config["training"]["learning_rate"], 2e-6)
+        self.assertEqual(config["training"]["max_steps"], 11_764)
         self.assertEqual(config["training_data"]["rows"], 94_113)
         self.assertIn("--negatives_cross_device", command)
+        self.assertIn("--max_steps", command)
+        self.assertIn("11764", command)
 
     def test_query_split_is_deterministic_and_disjoint(self):
         rows = []

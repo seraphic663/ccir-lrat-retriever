@@ -1,16 +1,18 @@
 {
   "schema_version": 1,
-  "model_id": "M01",
-  "method": "official LRAT pairs, weighted cross-device contrastive learning, one epoch from M00",
+  "model_id": "M10",
+  "method": "query-disjoint subset of official LRAT pairs, weighted cross-device contrastive learning, one epoch from M00, learning rate 2e-6",
   "base_model": {
     "name": "Qwen3-Embedding-0.6B",
     "model_safetensors_sha256": "0437e45c94563b09e13cb7a64478fc406947a93cb34a7e05870fc8dcd48e23fd"
   },
   "training_data": {
-    "name": "LRAT-training-pairs.jsonl",
-    "rows": 96504,
-    "bytes": 3883089616,
-    "sha256": "dd75a3f1970438f0905a3e3e93e3d98dc1122cdb0e054ba87159a9368afbe1b9",
+    "name": "early_stop_v1/train.jsonl",
+    "rows": 94113,
+    "bytes": 3784989300,
+    "sha256": "158eb3843e8e022b5b0d7e64446ddf0782e2ad1aaa830f9f5aa3fb3b06c835c9",
+    "source_rows": 96504,
+    "source_sha256": "dd75a3f1970438f0905a3e3e93e3d98dc1122cdb0e054ba87159a9368afbe1b9",
     "trajectory_archive_sha256": "fb8ca29a7807e334fa0eab2d22fd3c3d52852c2f42f534969c4b1605578617a9",
     "offline_corpus_sha256": "4d795938bb89cbd7e7467a8da4e772f7ae95e6b533181aeace2a5e3fd3de6393",
     "offline_corpus_bytes": 18496937987,
@@ -20,19 +22,20 @@
   },
   "training": {
     "nproc_per_node": 2,
-    "master_port": 29545,
+    "master_port": 29531,
     "omp_num_threads": 4,
     "train_group_size": 6,
     "query_max_len": 128,
     "passage_max_len": 512,
     "pad_to_multiple_of": 8,
-    "learning_rate": 1e-6,
+    "learning_rate": 2e-6,
     "num_train_epochs": 1,
+    "max_steps": 11764,
     "per_device_train_batch_size": 1,
     "gradient_accumulation_steps": 4,
     "warmup_ratio": 0.1,
     "logging_steps": 1,
-    "save_steps": 500,
+    "save_steps": 2000,
     "save_total_limit": 3,
     "temperature": 0.02,
     "sentence_pooling_method": "last_token",
@@ -63,6 +66,6 @@
     "embedding_dimension": 1024
   },
   "expected_checkpoint": {
-    "model_safetensors_sha256": "b25b3b08a3199a788ea5e8bc005ee20ab831ada36cb4eccd7ba915e0d6e02501"
+    "model_safetensors_sha256": "cea87cca521abd46c3e45ae53cd3b8f65b8216348c373fcc9698d69f133a9984"
   }
 }
