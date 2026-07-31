@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate and stage the exact organizer-provided training pairs used by M01.
+"""Validate and stage the exact organizer-provided training pairs used by M10.
 
 This program never calls a model, network service, or external API. Optional
 trajectory provenance and corpus checks make every pair row traceable to the
@@ -413,7 +413,7 @@ def main() -> None:
     status = "full_raw_traceability_verified" if full_traceability else "blocked_pending_full_raw_traceability"
     report = {
         "schema_version": 1,
-        "mode": "exact_m01_reproduction",
+        "mode": "exact_m10_source_verification",
         "status": status,
         "input": {
             "path": str(source),

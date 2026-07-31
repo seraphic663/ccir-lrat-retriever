@@ -18,26 +18,10 @@ def load_module(name: str, path: Path):
 
 m10_train = load_module("m10_train", ROOT / "code" / "train.py")
 m10_split = load_module("m10_split", ROOT / "code" / "prepare_split.py")
-m01_train = load_module("m01_train", ROOT / "profiles" / "m01" / "train.py")
+m10_reproduce = load_module("m10_reproduce", ROOT / "code" / "reproduce_m10.py")
 
 
 class ReproductionTests(unittest.TestCase):
-    def test_m01_command_contract(self):
-        config = m01_train.load_config(ROOT / "profiles" / "m01" / "config.yaml")
-        command = m01_train.build_command(
-            config,
-            base_model=Path("/base"),
-            train_data=Path("/data/train.jsonl"),
-            output_dir=Path("/output"),
-            cache_dir=Path("/cache"),
-            nproc_per_node=2,
-            resume_from_checkpoint=None,
-        )
-        self.assertEqual(config["model_id"], "M01")
-        self.assertEqual(config["training"]["learning_rate"], 1e-6)
-        self.assertIn("--negatives_cross_device", command)
-        self.assertIn("--bf16", command)
-
     def test_m10_command_contract(self):
         config = m10_train.load_config(ROOT / "code" / "config.yaml")
         command = m10_train.build_command(
@@ -56,6 +40,28 @@ class ReproductionTests(unittest.TestCase):
         self.assertIn("--negatives_cross_device", command)
         self.assertIn("--max_steps", command)
         self.assertIn("11764", command)
+
+    def test_canonical_reproduction_pins_all_input_identities(self):
+        commands = m10_reproduce.build_commands(
+            python="/venv/bin/python",
+            code_root=ROOT / "code",
+            pairs=Path("/data/LRAT-training-pairs.jsonl"),
+            trajectories=Path("/data/LRAT-trajectories.tar.gz"),
+            corpus=Path("/data/offline_corpus.jsonl"),
+            base_model=Path("/models/Qwen3-Embedding-0.6B"),
+            output_root=Path("/output/m10"),
+            dry_run=True,
+        )
+        provenance, preprocess, split, train = commands
+        self.assertIn("--expected-archive-sha256", provenance)
+        self.assertIn(m10_reproduce.TRAJECTORY_SHA256, provenance)
+        self.assertIn("--expected-tokenizer-sha256", provenance)
+        self.assertIn(m10_reproduce.TOKENIZER_SHA256, provenance)
+        self.assertIn("--expected-corpus-sha256", preprocess)
+        self.assertIn(m10_reproduce.CORPUS_SHA256, preprocess)
+        self.assertIn("--salt", split)
+        self.assertIn("ccir-early-stop-v1", split)
+        self.assertIn("--dry-run", train)
 
     def test_query_split_is_deterministic_and_disjoint(self):
         rows = []

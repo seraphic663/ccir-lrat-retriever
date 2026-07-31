@@ -16,6 +16,7 @@ from typing import Any
 EXPECTED_SOURCE_SHA256 = "dd75a3f1970438f0905a3e3e93e3d98dc1122cdb0e054ba87159a9368afbe1b9"
 EXPECTED_TRAIN_SHA256 = "158eb3843e8e022b5b0d7e64446ddf0782e2ad1aaa830f9f5aa3fb3b06c835c9"
 EXPECTED_CORPUS_SHA256 = "4d795938bb89cbd7e7467a8da4e772f7ae95e6b533181aeace2a5e3fd3de6393"
+EXPECTED_TOKENIZER_SHA256 = "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a"
 EXPECTED_SOURCE_ROWS = 96_504
 EXPECTED_ROWS = 94_113
 
@@ -190,7 +191,6 @@ def validate_split_manifest(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", type=Path, default=Path(__file__).with_name("config.yaml"))
     parser.add_argument("--base-model", required=True, type=Path)
     parser.add_argument("--source-pairs", required=True, type=Path)
     parser.add_argument("--source-manifest", required=True, type=Path)
@@ -198,12 +198,12 @@ def main() -> None:
     parser.add_argument("--split-manifest", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--cache-dir", required=True, type=Path)
-    parser.add_argument("--nproc-per-node", type=int)
     parser.add_argument("--resume-from-checkpoint", type=Path)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    config = load_config(args.config)
+    config_path = Path(__file__).with_name("config.yaml")
+    config = load_config(config_path)
     base_model = args.base_model.resolve()
     source_pairs = args.source_pairs.resolve()
     source_manifest = args.source_manifest.resolve()
@@ -214,15 +214,17 @@ def main() -> None:
     base_weight = base_model / "model.safetensors"
     if sha256_file(base_weight) != config["base_model"]["model_safetensors_sha256"]:
         raise ValueError("base-model model.safetensors SHA-256 mismatch")
+    if sha256_file(base_model / "tokenizer.json") != EXPECTED_TOKENIZER_SHA256:
+        raise ValueError("base-model tokenizer.json SHA-256 mismatch")
     if sha256_file(source_pairs) != EXPECTED_SOURCE_SHA256:
         raise ValueError("official source-pairs SHA-256 mismatch")
     if sha256_file(train_data) != config["training_data"]["sha256"]:
         raise ValueError("training-data SHA-256 mismatch")
     source_evidence = validate_source_manifest(source_manifest, source_pairs)
     split_evidence = validate_split_manifest(split_manifest, train_data, source_pairs)
-    nproc = args.nproc_per_node or int(config["training"]["nproc_per_node"])
-    if nproc < 1:
-        raise ValueError("nproc-per-node must be positive")
+    nproc = int(config["training"]["nproc_per_node"])
+    if nproc != 2:
+        raise ValueError("canonical M10 reproduction requires exactly two training processes")
 
     command = build_command(
         config,
@@ -234,7 +236,7 @@ def main() -> None:
         resume_from_checkpoint=args.resume_from_checkpoint.resolve() if args.resume_from_checkpoint else None,
     )
     launch_record = {
-        "config": str(args.config.resolve()),
+        "config": str(config_path.resolve()),
         "base_model": str(base_model),
         "base_model_sha256": sha256_file(base_weight),
         "source_pairs": str(source_pairs),
