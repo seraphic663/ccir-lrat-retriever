@@ -313,5 +313,4 @@ python -m compileall -q code tests
 - `code/vendor/FlagEmbedding/` is the minimal training runtime snapshot; its
   MIT license is included at `code/vendor/FlagEmbedding/LICENSE`.
 
-Competition data, upstream models and vendored code remain subject to their
-respective licenses.
+Original scripts, configuration, and documentation in this repository are licensed under [MITNC-1.0 (MIT + No Claude)](LICENSE) (Copyright (c) 2026 Ziming Zhao). Competition data, upstream models, and vendored code (code/vendor/FlagEmbedding/) remain subject to their respective licenses.
